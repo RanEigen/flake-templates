@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 50
     environment: upstream-sync
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: main
           fetch-depth: 0
@@ -34,7 +34,7 @@ jobs:
           git fetch --no-tags origin
           cp scripts/gate.sh "$RUNNER_TEMP/gate.sh"
           bash scripts/merge.sh
-      - uses: actions/create-github-app-token@v3
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app
         if: always() && vars.SYNC_CLIENT_ID != ''
         with:
