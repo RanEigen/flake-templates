@@ -35,7 +35,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
-      - run: nix eval --no-update-lock-file --json .#checks.${{ matrix.system }} --apply 'builtins.mapAttrs (_: drv: drv.drvPath)'
+      - run: |
+          nix eval --no-update-lock-file --json .#checks.${{ matrix.system }} --apply 'builtins.mapAttrs (_: drv: drv.drvPath)'
   template-ci:
     needs: [verify, evaluate]
     if: always()
