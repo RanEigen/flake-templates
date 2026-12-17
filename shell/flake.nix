@@ -1,7 +1,7 @@
 {
   description = "A Nix-flake-based Shell development environment";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
+  inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
     inputs:
@@ -30,6 +30,7 @@
           default = pkgs.mkShellNoCC {
             packages = with pkgs; [
               shellcheck
+              shfmt
               inputs.self.formatter.${system}
             ];
           };

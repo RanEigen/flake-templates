@@ -2,13 +2,10 @@
   description = "Ready-made templates for easily creating flake-driven environments";
 
   inputs = {
-    nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/0.1";
-
-    # Inputs supplied to the templates when running checks
-    templates-nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
-    templates-fenix = {
-      url = "https://flakehub.com/f/nix-community/fenix/0.1";
-      inputs.nixpkgs.follows = "templates-nixpkgs";
+    nixpkgs.url = "nixpkgs";
+    fenix = {
+      url = "github:nix-community/fenix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
@@ -47,7 +44,7 @@
         dir:
         let
           flake = import (./. + "/${dir}/flake.nix");
-          templateInputs = builtins.mapAttrs (name: _: inputs."templates-${name}") (flake.inputs or { });
+          templateInputs = builtins.mapAttrs (name: _: inputs.${name}) (flake.inputs or { });
           self = flake.outputs (templateInputs // { inherit self; }) // {
             outPath = ./. + "/${dir}";
           };
@@ -75,6 +72,25 @@
       checks = forEachSupportedSystem (
         { pkgs, system }:
         {
+          shell-smoke =
+            pkgs.runCommand "shell-smoke"
+              {
+                shellDrv = (loadTemplate "shell").devShells.${system}.default;
+                nativeBuildInputs = (loadTemplate "shell").devShells.${system}.default.nativeBuildInputs;
+              }
+              ''
+                shellcheck --version
+                shfmt --version
+                treefmt --version
+                touch "$out"
+              '';
+
+          cpp-smoke = pkgs.runCommandCC "cpp-smoke" { } ''
+            echo 'int main() { if consteval { return 1; } else { return 0; } }' > test.cpp
+            $CXX ${(loadTemplate "c-cpp").devShells.${system}.default.CXXFLAGS} -Werror -fsyntax-only test.cpp
+            touch "$out"
+          '';
+
           formatting =
             pkgs.runCommand "check-formatting"
               {
@@ -104,15 +120,10 @@
                 ++ lib.optional (template ? formatter) template.formatter.${system};
             in
             lib.nameValuePair "template-${dir}" (
+              # Force evaluation without pulling every shell into the build closure.
+              assert builtins.elem template.formatter.${system} shell.nativeBuildInputs;
               builtins.deepSeq (map (drv: drv.drvPath) outputs) (
-                pkgs.runCommand "check-template-${dir}" { } ''
-                  export PATH="${lib.makeBinPath (shell.nativeBuildInputs ++ shell.buildInputs)}:$PATH"
-                  if ! command -v treefmt > /dev/null; then
-                    echo "the ${dir} dev shell doesn't provide treefmt"
-                    exit 1
-                  fi
-                  echo ${shell} > "$out"
-                ''
+                pkgs.writeText "check-template-${dir}" (builtins.unsafeDiscardStringContext shell.drvPath)
               )
             )
           ) templateDirs
@@ -128,23 +139,10 @@
 
           dvt = pkgs.writeShellApplication {
             name = "dvt";
-            bashOptions = [
-              "errexit"
-              "pipefail"
-            ];
+            runtimeInputs = [ pkgs.jq ];
             text = ''
-              if [ -z "''${1}" ]; then
-                echo "no template specified"
-                exit 1
-              fi
-
-              TEMPLATE=$1
-
-              nix \
-                --experimental-features 'nix-command flakes' \
-                flake init \
-                --template \
-                "https://flakehub.com/f/the-nix-way/dev-templates/0.1#''${TEMPLATE}"
+              export DVT_ROOT=${inputs.self.outPath}
+              ${builtins.readFile ./scripts/dvt.sh}
             '';
           };
         }

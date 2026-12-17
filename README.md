@@ -2,29 +2,26 @@
 
 [![built with nix](https://builtwithnix.org/badge.svg)](https://builtwithnix.org)
 
-To initialize (where `${ENV}` is listed in the table below):
+## Personal fork
+
+See [维护与验收](MAINTENANCE.md) for input selection, CI and conflict recovery.
+
+In a new directory, initialize and lock a project with the local NixOS inputs
+(or the repository lock when no local configuration exists).
 
 ```shell
-nix flake init --template "https://flakehub.com/f/the-nix-way/dev-templates/*#${ENV}"
+nix run github:RanEigen/flake-templates#dvt -- rust
+git add flake.nix flake.lock
 ```
 
-You can also use the shorter GitHub form:
+Standard template commands remain available. Run the lock command in the
+generated project before the first development shell when using local inputs.
 
 ```shell
-nix flake init -t github:the-nix-way/dev-templates#${ENV}
-```
-
-Here's an example (for the [`rust`](./rust) template):
-
-```shell
-# Initialize in the current project
-nix flake init --template "https://flakehub.com/f/the-nix-way/dev-templates/*#rust"
-
-# or with the short GitHub form
-nix flake init -t github:the-nix-way/dev-templates#rust
-
-# Create a new project
-nix flake new --template "https://flakehub.com/f/the-nix-way/dev-templates/*#rust" ${NEW_PROJECT_DIRECTORY}
+nix flake init -t "github:RanEigen/flake-templates#${ENV}"
+# Alternatively create a new directory
+# nix flake new -t github:RanEigen/flake-templates#rust my-project
+nix flake lock --inputs-from "$HOME/nixos-config"
 ```
 
 ## How to use the templates

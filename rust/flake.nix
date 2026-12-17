@@ -2,9 +2,9 @@
   description = "A Nix-flake-based Rust development environment";
 
   inputs = {
-    nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
+    nixpkgs.url = "nixpkgs";
     fenix = {
-      url = "https://flakehub.com/f/nix-community/fenix/0.1";
+      url = "github:nix-community/fenix/ba9210be006df88ed8c14562f97ad4b4ffb048a0";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -54,9 +54,9 @@
         { pkgs, system }:
         {
           default = pkgs.mkShell {
+            buildInputs = [ pkgs.openssl ];
             packages = with pkgs; [
               rustToolchain
-              openssl
               pkg-config
               cargo-deny
               cargo-edit

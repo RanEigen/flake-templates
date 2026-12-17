@@ -1,7 +1,7 @@
 {
   description = "A Nix-flake-based C/C++ development environment";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0"; # stable Nixpkgs
+  inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
     inputs:
@@ -34,6 +34,8 @@
                 # stdenv = pkgs.clangStdenv;
               }
               {
+                env.CXXFLAGS = "-std=c++23";
+                buildInputs = [ pkgs.gtest ];
                 packages =
                   with pkgs;
                   [
@@ -42,7 +44,6 @@
                     codespell
                     cppcheck
                     doxygen
-                    gtest
                     lcov
                     vcpkg
                     vcpkg-tool

@@ -1,7 +1,7 @@
 {
   description = "A Nix-flake-based Haskell development environment";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
+  inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
     inputs:
@@ -27,6 +27,10 @@
       devShells = forEachSupportedSystem (
         { pkgs, system }:
         {
+          shake = pkgs.mkShell {
+            inputsFrom = [ inputs.self.devShells.${system}.default ];
+            packages = [ pkgs.haskellPackages.shake ];
+          };
           default = pkgs.mkShellNoCC {
             packages = with pkgs; [
               cabal-install

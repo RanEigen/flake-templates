@@ -1,7 +1,7 @@
 {
   description = "A Nix-flake-based LaTeX development environment";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
+  inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
     inputs:
@@ -27,9 +27,12 @@
       devShells = forEachSupportedSystem (
         { pkgs, system }:
         {
+          full = pkgs.mkShellNoCC {
+            inputsFrom = [ inputs.self.devShells.${system}.default ];
+            packages = [ pkgs.texliveFull ];
+          };
           default = pkgs.mkShellNoCC {
             packages = with pkgs; [
-              texliveFull
               texlab
               tectonic
               inputs.self.formatter.${system}
