@@ -36,6 +36,7 @@
                 ocamlformat
                 inputs.self.formatter.${system}
               ]
+              # Add compiler-matched libraries from ocamlPackages here.
               ++ (with pkgs.ocamlPackages; [
                 dune_3
                 odoc

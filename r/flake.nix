@@ -29,6 +29,7 @@
     in
     {
       overlays.default = final: prev: rec {
+        # Add R libraries from rPackages rather than unrelated system tools.
         rEnv = final.rWrapper.override {
           packages = with final.rPackages; [ knitr ];
         };

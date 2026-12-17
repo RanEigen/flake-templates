@@ -79,6 +79,7 @@
 
             # Add libraries from this interpreter's matching Python package set.
             packages =
+              # Python libraries belong to this interpreter-matched package set.
               (with python.pkgs; [
                 venvShellHook
                 pip

@@ -41,6 +41,7 @@
                   [
                     clang-tools
                     cmake
+                    # Keep CMake, test tools, and compiler diagnostics in this project shell.
                     codespell
                     cppcheck
                     doxygen

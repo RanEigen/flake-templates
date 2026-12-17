@@ -44,6 +44,7 @@
           # use latest version of Erlang/OTP 28; all BEAM packages are compiled with it
           # (use e.g. `final.beam27Packages` for a different OTP version, and
           # `.overrideScope` to change any of its members)
+          # Keep Elixir and Erlang/OTP from the same Beam package set.
           pkgs-beam = final.beam28Packages;
         in
         {

@@ -4,9 +4,11 @@
   inputs = {
     # Use the configured Registry entry and keep resolved versions in flake.lock.
     nixpkgs.url = "nixpkgs";
-    fenix = {
+    # Pin the Nixpkgs package set used to evaluate template outputs in CI.
+    templates-nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    templates-fenix = {
       url = "github:nix-community/fenix";
-      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.nixpkgs.follows = "templates-nixpkgs";
     };
   };
 
@@ -45,7 +47,7 @@
         dir:
         let
           flake = import (./. + "/${dir}/flake.nix");
-          templateInputs = builtins.mapAttrs (name: _: inputs.${name}) (flake.inputs or { });
+          templateInputs = builtins.mapAttrs (name: _: inputs."templates-${name}") (flake.inputs or { });
           self = flake.outputs (templateInputs // { inherit self; }) // {
             outPath = ./. + "/${dir}";
           };
@@ -114,6 +116,48 @@
 
       formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt-tree);
 
+      packages = forEachSupportedSystem (
+        { pkgs, ... }:
+        let
+          templateNames = builtins.attrNames inputs.self.templates;
+          templatePatterns = builtins.concatStringsSep "|" templateNames;
+          choices = builtins.concatStringsSep ", " templateNames;
+        in
+        {
+          dvt = pkgs.writeShellApplication {
+            name = "dvt";
+            bashOptions = [
+              "errexit"
+              "nounset"
+              "pipefail"
+            ];
+            text = ''
+              if [[ $# -ne 1 ]]; then
+                echo "Usage: dvt TEMPLATE" >&2
+                exit 2
+              fi
+
+              template=$1
+              case "$template" in
+                ${templatePatterns}) ;;
+                *)
+                  printf 'Unknown template: %s\\nAvailable templates: %s\\n' "$template" "${choices}" >&2
+                  exit 2
+                  ;;
+              esac
+
+              if [[ -e flake.nix || -e flake.lock ]]; then
+                echo "Refusing to overwrite an existing flake.nix or flake.lock" >&2
+                exit 2
+              fi
+
+              nix flake init --template "path:${inputs.self.outPath}#$template"
+            '';
+          };
+          default = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.dvt;
+        }
+      );
+
     }
 
     //
@@ -170,6 +214,11 @@
           empty = {
             path = ./empty;
             description = "Empty dev template that you can customize at will";
+          };
+
+          fortran = {
+            path = ./fortran;
+            description = "Fortran development environment";
           };
 
           gleam = {

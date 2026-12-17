@@ -1,8 +1,26 @@
 # Customize Haskell
 
-The template uses the GHC, Cabal, and HLS packages supplied by its selected Nixpkgs. It does not pin a separate GHC version.
+The Haskell packages belong to a compiler-specific package set. Choose the GHC and libraries together in `haskell/flake.nix`.
 
-- Choose another GHC by selecting the matching `pkgs.haskell.compiler.ghcXY` package and a compatible Haskell package set.
-- Use `ghcWithPackages` for a compiler environment that includes selected libraries. Libraries such as Aeson and Vector can also be declared in the project's Cabal file.
-- The template's shell contains Cabal and HLS. Add Shake to `packages` when it is part of the regular workflow. For a shell used only to run Shake, remove unrelated tools in that project copy.
-- Keep compiler and library packages from the same Haskell package set. Mixing package sets can produce ABI or compiler-version mismatches.
+## Full Haskell development
+
+For a shell that provides GHC with selected libraries, use `pkgs.haskellPackages.ghcWithPackages`:
+
+```nix
+ghcEnv = pkgs.haskellPackages.ghcWithPackages (haskell:
+  [ haskell.shake haskell.aeson haskell.vector haskell.text ]
+);
+```
+
+Add `ghcEnv`, `cabal-install`, and a compatible HLS to `packages`. Do not also add the standalone `ghc` package when `ghcEnv` already supplies it. GHC and libraries must come from the same compatible Haskell package set. HLS releases support particular GHC versions, so check compatibility when changing the compiler.
+
+## Shake-only build shell
+
+For a project that only runs a Shake build file, use a smaller shell and leave HLS out:
+
+```nix
+shakeGhc = pkgs.haskellPackages.ghcWithPackages (haskell: [ haskell.shake ]);
+packages = [ shakeGhc ];
+```
+
+Then run `runghc Shakefile.hs`. Add project libraries such as Aeson, Vector, or Text only when the Shake program imports them. For full editor and Cabal development, use the normal Haskell shell instead.

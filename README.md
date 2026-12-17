@@ -26,6 +26,8 @@ nix flake lock --inputs-from "$HOME/nixos-config"
 
 Personal differences are intentionally narrow. See [PERSONAL-CUSTOMIZATIONS.md](PERSONAL-CUSTOMIZATIONS.md), the per-language `CUSTOMIZE.md` guides, and [maintainer notes](MAINTENANCE.md).
 
+For local development of this fork, `nix run .#dvt -- rust` initializes a template from the current checkout. The `dvt` command validates the name and refuses to overwrite an existing flake. The generated project gets its own `flake.lock`; use `nix flake lock --inputs-from /path/to/your/nixos-config` to seed it from the locked Nixpkgs input of your system flake.
+
 ## How to use the templates
 
 Once your preferred template has been initialized, you can use the provided shell in two ways:
@@ -47,6 +49,7 @@ Once your preferred template has been initialized, you can use the provided shel
 | [Elixir]                 | [`elixir`](./elixir/)         |
 | [Elm]                    | [`elm`](./elm/)               |
 | Empty (change at will)   | [`empty`](./empty)            |
+| Fortran                  | [`fortran`](./fortran/)       |
 | [Gleam]                  | [`gleam`](./gleam/)           |
 | [Go]                     | [`go`](./go/)                 |
 | [Hashicorp] tools        | [`hashi`](./hashi/)           |
@@ -95,11 +98,9 @@ The sections below list what each template includes. In all cases, you're free t
 - [clang-tools]
 - [cmake]
 - [codespell]
-- [conan]
 - [cppcheck]
 - [doxygen]
-- [gdb]
-- [gtest]
+- [GoogleTest][gtest]
 - [lcov]
 - [vcpkg]
 - [vcpkg-tool]
@@ -148,14 +149,21 @@ The sections below list what each template includes. In all cases, you're free t
 
 A dev template that's fully customizable.
 
+### [`fortran`](./fortran/)
+
+- GFortran
+- CMake and Ninja
+- OpenBLAS and LAPACK
+- OpenMPI is optional
+
 ### [`gleam`](./gleam/)
 
 - [Gleam]
 
 ### [`go`](./go/)
 
-- [Go]
-- Standard Go tools ([goimports], [godoc], and others)
+- [Go] (version selected by the template overlay)
+- Standard Go tools from [gotools], including goimports
 - [golangci-lint]
 
 ### [`hashi`](./hashi/)
@@ -175,6 +183,7 @@ A dev template that's fully customizable.
 
 - [GHC][haskell]
 - [cabal]
+- [Haskell Language Server][haskell-language-server]
 
 ### [`haxe`](./haxe/)
 
@@ -182,14 +191,14 @@ A dev template that's fully customizable.
 
 ### [`java`](./java/)
 
-- [Java]
-- [Maven]
-- [Gradle]
-- [jdtls]
+- JDK, aligned with [Maven] and [Gradle]
+- GCC and native libraries needed by Java tooling
 
 ### [`jupyter`](./jupyter/)
 
-- [Jupyter core][jupyter]
+- Python 3.13
+- [Poetry]
+- [ipykernel]
 
 ### [`kotlin`](./kotlin/)
 
@@ -218,20 +227,20 @@ A dev template that's fully customizable.
 ### [`nix`](./nix/)
 
 - [Cachix]
+- [nixd]
 - [dhall-to-nix]
 - [lorri]
 - [niv]
 - [nixfmt]
+- [nixfmt-tree]
 - [statix]
 - [vulnix]
 
 ### [`node`](./node/)
 
 - [Node.js][node]
-- [npm]
 - [pnpm]
 - [Yarn]
-- [node2nix]
 
 ### [`ocaml`](./ocaml/)
 
@@ -291,14 +300,13 @@ A dev template that's fully customizable.
 
 ### [`python`](./python/)
 
-- [Python]
-- [pip]
+- Python 3.13
+- pip and a project-local `.venv`
 
 ### [`r`](./r/)
 
-- [R]
-- [rmarkdown]
-- [knitr] ([pandoc] and [texlive])
+- [R] with knitr from the R package set
+- [Pandoc][pandoc] and TeX Live
 
 ### [`ruby`](./ruby/)
 
@@ -306,13 +314,11 @@ A dev template that's fully customizable.
 
 ### [`rust`](./rust/)
 
-- [Rust], including [cargo], [Clippy], and the other standard tools. The Rust version is determined as follows, in order:
-  - From the `rust-toolchain.toml` file if present
-  - From the `rust-toolchain` file if present
-  - Version 1.78.0 if neither is present
+- Rust toolchain components selected through Fenix: Cargo, Clippy, rustfmt, and rust-src
 - [rust-analyzer]
 - [cargo-edit]
 - [cargo-deny]
+- [cargo-watch]
 
 ### [`scala`](./scala/)
 
@@ -334,7 +340,7 @@ A dev template that's fully customizable.
 
 ### [`typst`](./typst/)
 
-- [Typst]
+- [Typst], [Tinymist], and [Typstyle]
 
 ### [`vlang`](./vlang/)
 
@@ -390,7 +396,7 @@ A dev template that's fully customizable.
 [gigalixir]: https://gigalixir.com
 [gleam]: https://gleam.run
 [go]: https://go.dev
-[godoc]: https://pkg.go.dev/golang.org/x/tools/cmd/godoc
+[gotools]: https://pkg.go.dev/golang.org/x/tools
 [goimports]: https://pkg.go.dev/golang.org/x/tools/cmd/goimports
 [golangci-lint]: https://github.com/golangci/golangci-lint
 [gradle]: https://gradle.org

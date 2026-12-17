@@ -29,6 +29,7 @@
         { pkgs, system }:
         {
           default = pkgs.mkShellNoCC {
+            # Keep python313, ipykernel, and the venv hook on one interpreter.
             venvDir = ".venv";
             packages =
               with pkgs;

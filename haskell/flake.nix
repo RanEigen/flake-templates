@@ -30,6 +30,7 @@
         {
           default = pkgs.mkShellNoCC {
             # Select a matching GHC package set before adding compiler-specific libraries.
+            # Use pkgs.haskellPackages.ghcWithPackages for a matching library set.
             packages = with pkgs; [
               cabal-install
               ghc

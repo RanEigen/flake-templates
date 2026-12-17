@@ -8,6 +8,7 @@
     inputs:
 
     let
+      # Change this to keep the JDK, Maven, Gradle, and Lombok aligned.
       javaVersion = 25; # Change this value to update the whole stack
 
       supportedSystems = [

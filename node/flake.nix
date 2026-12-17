@@ -28,6 +28,7 @@
         );
     in
     {
+      # Yarn is overridden to use the same Node.js package selected below.
       overlays.default = final: prev: rec {
         nodejs = prev.nodejs;
         yarn = (prev.yarn.override { inherit nodejs; });
