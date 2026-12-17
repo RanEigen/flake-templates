@@ -1,9 +1,9 @@
 # Customize Rust
 
-The template uses Fenix for toolchain selection. No personal toolchain version is imposed.
+The template keeps its Fenix overlay and combines the selected Rust components in `rustToolchain`.
 
-- Change `stable` in `rustToolchain` to a Fenix channel or explicit toolchain selection when a project requires it.
-- Add Cargo utilities to `packages`. Rust crate dependencies belong in `Cargo.toml` and `Cargo.lock`; Nixpkgs packages provide native libraries and development tools.
-- Put native libraries in `buildInputs` and their discovery tools in `nativeBuildInputs`. The existing OpenSSL and pkg-config entries illustrate this split.
-- Add environment variables under the shell's `env` attribute. Keep Rust analyzer source configuration aligned with the selected compiler toolchain.
-- Check that Fenix and the root Nixpkgs input remain wired through `follows` when changing inputs.
+- Change the Fenix channel or component list in `rustToolchain`. Keep `rust-src` available for rust-analyzer and retain the `RUST_SRC_PATH` value that points at that toolchain's source.
+- Add utilities such as `cargo-nextest` to `packages` when the project uses them. The template already includes Cargo tools for editing, watching, lint policy, and rust-analyzer.
+- Cargo crates belong in `Cargo.toml` and `Cargo.lock`. Use Nix packages for native libraries, compilers, and tools required to build those crates.
+- Put native link libraries in `buildInputs`. Put discovery tools such as pkg-config and code generators in `nativeBuildInputs`.
+- Keep Fenix's `nixpkgs.follows = "nixpkgs"` relationship when editing inputs so the toolchain overlay shares the project's package set.

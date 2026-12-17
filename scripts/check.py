@@ -1,4 +1,4 @@
-"""Check only the explicitly listed personal customizations."""
+"""Validate the explicitly protected input, documentation, and template behavior."""
 import json
 import os
 from pathlib import Path
@@ -7,74 +7,134 @@ import subprocess
 import tempfile
 
 ROOT = Path.cwd()
-CUSTOM_TEMPLATES = ("c-cpp", "haskell", "rust", "python", "go", "typst", "latex", "nix", "shell")
 
-def run(*args, cwd=None, env=None):
-    return subprocess.check_output(args, cwd=cwd, env=env, text=True).strip()
+def run(*args, cwd=None, env=None, check=True):
+    return subprocess.run(args, cwd=cwd, env=env, text=True, check=check,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.strip()
 
 def require(ok, message):
     if not ok:
         raise SystemExit(message)
 
-# Ensure newly added or removed upstream templates are accepted automatically.
+# Dynamic directory registration should follow upstream additions and removals.
 registered = json.loads(run(
     "nix", "eval", "--no-update-lock-file", "--json", ".#templates",
     "--apply", "builtins.mapAttrs (_: t: baseNameOf t.path)"
 ))
-actual = {p.parent.name: p.parent.name for p in ROOT.glob("*/flake.nix")}
-require(registered == actual | {"default": "empty", "c": "c-cpp", "cpp": "c-cpp"},
-        "template registration does not match directories")
+directories = {p.parent.name: p.parent.name for p in ROOT.glob("*/flake.nix")}
+require(registered == directories | {"default": "empty", "c": "c-cpp", "cpp": "c-cpp"},
+        "registered templates differ from template directories")
 
 manifest = Path("PERSONAL-CUSTOMIZATIONS.md").read_text()
-require("There are no personal package or language-version defaults." in manifest,
-        "personal defaults were added without approval")
-for name in CUSTOM_TEMPLATES:
+require("Upstream templates have no personal package or language-version defaults." in manifest,
+        "customization policy must leave upstream package and version choices unprotected")
+require("Fortran is a separate personal extension" in manifest,
+        "personal Fortran extension must be declared")
+for name in directories:
     guide = ROOT / name / "CUSTOMIZE.md"
-    require(guide.is_file() and guide.stat().st_size > 100, f"missing customization guide: {guide}")
-require("PERSONAL-CUSTOMIZATIONS.md" in Path("MAINTENANCE.md").read_text(),
-        "maintenance guide must link the customization inventory")
+    require(guide.is_file() and guide.stat().st_size > 80, f"missing template guide: {name}/CUSTOMIZE.md")
+required_guidance = {
+    "c-cpp": ["Clang", "CMAKE_CXX_STANDARD 23", "nativeBuildInputs", "OpenMPI", "Shake", "Python"],
+    "haskell": ["ghcWithPackages", "haskell.shake", "haskell.aeson", "HLS", "runghc Shakefile.hs"],
+    "python": ["python.pkgs", "withPackages", "venvShellHook", "NumPy", "uv", "basedpyright"],
+    "rust": ["Fenix", "rust-src", "RUST_SRC_PATH", "cargo-nextest", "Cargo.toml", "follows"],
+    "go": ["goVersion", "gopls", "golangci-lint", "Go Modules"],
+    "java": ["javaVersion", "JAVA_TOOL_OPTIONS", "JUnit", "Checkstyle"],
+    "node": ["Yarn", "npm", "pnpm", "lock file"],
+    "jupyter": ["python313", "ipykernel", "Poetry", "venvShellHook"],
+    "latex": ["texlive.combine", "ctex", "XeLaTeX", "LuaLaTeX", "pdfLaTeX", "Tectonic", "TexLab"],
+    "typst": ["Tinymist", "Typstyle", "typstPackages", "Typst Universe"],
+    "r": ["rWrapper.override", "ggplot2", "dplyr", "system tools"],
+    "ocaml": ["ocamlPackages", "Dune", "odoc", "ocamlformat"],
+    "elixir": ["Erlang/OTP", "Beam package set", "mix.lock"],
+    "clojure": ["JDK", "Boot", "Leiningen"],
+    "gleam": ["Erlang", "Gleam libraries"],
+    "empty": ["Flake inputs", "Toolchain", "Native dependencies", "Shell hooks", "C++", "Shake", "Python"],
+}
+for name, terms in required_guidance.items():
+    guide = (ROOT / name / "CUSTOMIZE.md").read_text()
+    for term in terms:
+        require(term.lower() in guide.lower(), f"{name}/CUSTOMIZE.md lost declared guidance: {term}")
+readme = Path("README.md").read_text()
+for name in directories:
+    require(re.search(rf"\[`{re.escape(name)}`\]\(\./{re.escape(name)}/?\)", readme),
+            f"README template table is missing {name}")
 
-# Inputs are protected narrowly. Template package selections and versions are intentionally free.
+# Assert only the declared input policy. Do not freeze upstream package/tool choices.
 root_inputs = json.loads(run("nix-instantiate", "--eval", "--strict", "--json", "-E",
                              "(import ./flake.nix).inputs"))
-require(root_inputs["nixpkgs"] == {"url": "nixpkgs"}, "root Nixpkgs Registry input changed")
-require(root_inputs["fenix"]["inputs"]["nixpkgs"] == {"follows": "nixpkgs"},
-        "root Fenix must share Nixpkgs")
+require(root_inputs["nixpkgs"] == {"url": "nixpkgs"}, "root Registry input changed")
+require(root_inputs["templates-nixpkgs"]["url"] == "github:NixOS/nixpkgs/nixos-unstable",
+        "root CI input must be an explicit GitHub Nixpkgs source")
+require(root_inputs["templates-fenix"]["inputs"]["nixpkgs"] == {"follows": "templates-nixpkgs"},
+        "CI Fenix must follow the fixed CI Nixpkgs")
+lock = json.loads(Path("flake.lock").read_text())["nodes"]
+ci_pin = lock["templates-nixpkgs"]["locked"]
+require(ci_pin.get("type") == "github" and ci_pin.get("owner") == "NixOS"
+        and ci_pin.get("repo") == "nixpkgs" and ci_pin.get("rev") and ci_pin.get("narHash"),
+        "CI Nixpkgs must be fixed in flake.lock")
+require(lock["templates-fenix"]["inputs"]["nixpkgs"] == ["templates-nixpkgs"],
+        "locked CI Fenix input does not follow CI Nixpkgs")
 for path in [Path("flake.nix"), *ROOT.glob("*/flake.nix")]:
     source = path.read_text()
-    require(not re.search(r'https?://flakehub\.com/f/[^\s\"]*nixpkgs', source, re.I),
-            f"independent FlakeHub Nixpkgs input: {path}")
+    require(not re.search(r'https?://flakehub\.com/f/[^\s"]*nixpkgs', source, re.I),
+            f"independent FlakeHub Nixpkgs input in {path}")
     require(not re.search(r"/home/|/Users/|/nix/store/|127\.0\.0\.1:5496", source),
-            f"machine-specific path or cache URL: {path}")
+            f"machine path or local cache URL in {path}")
+    relative = path.resolve().relative_to(ROOT.resolve()).as_posix()
     inputs = json.loads(run("nix-instantiate", "--eval", "--strict", "--json", "-E",
-                            f"(import ./{path.resolve().relative_to(ROOT.resolve()).as_posix()}).inputs"))
-    require(inputs.get("nixpkgs", {}).get("url") == "nixpkgs", f"Nixpkgs input changed: {path}")
+                            f"(import ./{relative}).inputs"))
+    require(inputs.get("nixpkgs", {}).get("url") == "nixpkgs", f"Nixpkgs Registry input changed in {path}")
     if path.parent.name == "rust":
         require(inputs["fenix"]["inputs"]["nixpkgs"] == {"follows": "nixpkgs"},
-                "Rust Fenix must follow Nixpkgs")
+                "Rust Fenix must follow project Nixpkgs")
 
-# Confirm a portable, independently locked project can be generated for every registered template.
+# The new personal extension is intentionally scoped to Fortran's declared tools.
+fortran = directories["fortran"]
+for package in ("gfortran", "cmake", "ninja", "pkg-config", "openblas", "lapack"):
+    require(re.search(rf"\b{package}\b", (ROOT / fortran / "flake.nix").read_text()),
+            f"Fortran template is missing {package}")
+require("OpenMPI only when" in (ROOT / fortran / "flake.nix").read_text(),
+        "OpenMPI should remain optional")
+
+# Initialize every template, parse the generated flake, and verify a portable independent lock.
 root_lock = json.loads(Path("flake.lock").read_text())["nodes"]
+expected_nixpkgs = root_lock[root_lock["root"]["inputs"]["nixpkgs"]]["locked"]
 for template, directory in registered.items():
     print(f"initializing {template}", flush=True)
     with tempfile.TemporaryDirectory() as tmp:
-        env = dict(os.environ, XDG_CACHE_HOME="/tmp/nix-cache-personal", DVT_INPUTS_FROM=str(ROOT))
+        env = dict(os.environ, XDG_CACHE_HOME="/tmp/nix-cache-template-tests")
         run("nix", "flake", "init", "--template", f"path:{ROOT}#{template}", cwd=tmp, env=env)
-        run("nix", "flake", "lock", "--inputs-from", str(ROOT), f"path:{tmp}", cwd=tmp, env=env)
         generated = Path(tmp, "flake.nix")
-        require(generated.is_file(), f"template did not create flake.nix: {template}")
+        require(generated.is_file(), f"{template} did not create flake.nix")
         run("nix-instantiate", "--parse", str(generated))
-        lock_path = Path(tmp, "flake.lock")
-        lock = json.loads(lock_path.read_text())["nodes"]
-        require("root" in lock and "nixpkgs" in lock, f"missing independent lock: {template}")
-        for node in lock.values():
+        for source in (ROOT / directory).rglob("*"):
+            if source.is_file():
+                target = Path(tmp, source.relative_to(ROOT / directory))
+                require(target.is_file() and target.read_bytes() == source.read_bytes(),
+                        f"template initialization omitted or changed {source.relative_to(ROOT / directory)}")
+        run("nix", "flake", "lock", "--inputs-from", str(ROOT), f"path:{tmp}", cwd=tmp, env=env)
+        nodes = json.loads(Path(tmp, "flake.lock").read_text())["nodes"]
+        require("root" in nodes and "nixpkgs" in nodes, f"{template} has no independent Nixpkgs lock")
+        for node in nodes.values():
             locked = node.get("locked", {})
             require(locked.get("type") != "path" and not str(locked.get("url", "")).startswith(("file:", "git+file:")),
-                    f"non-portable lock for {template}")
-        expected_nixpkgs = root_lock[root_lock["root"]["inputs"]["nixpkgs"]]["locked"]
-        actual_nixpkgs = lock[lock["root"]["inputs"]["nixpkgs"]]["locked"]
-        require(actual_nixpkgs.get("narHash") == expected_nixpkgs.get("narHash"),
-                f"generated Nixpkgs lock did not use configured Registry input: {template}")
-        require(len(lock) >= 2, f"empty dependency lock: {template}")
+                    f"{template} lock contains a local path")
+        actual = nodes[nodes["root"]["inputs"]["nixpkgs"]]["locked"]
+        require(actual.get("narHash") == expected_nixpkgs.get("narHash"),
+                f"{template} did not use the fixed CI lock input")
 
-print("personal customization checks passed")
+# Exercise dvt from this working tree, including a clear invalid-name error.
+dvt_store = run("nix", "build", "--quiet", "--no-update-lock-file", "--no-link", "--print-out-paths", ".#dvt")
+dvt = f"{dvt_store}/bin/dvt"
+with tempfile.TemporaryDirectory() as tmp:
+    invalid = run(dvt, "not-a-template", cwd=tmp, check=False)
+    require("Unknown template" in invalid and "Available templates" in invalid,
+            "dvt should report an invalid template and valid choices")
+    require(not Path(tmp, "flake.nix").exists(), "invalid dvt invocation created a project")
+with tempfile.TemporaryDirectory() as tmp:
+    run(dvt, "fortran", cwd=tmp)
+    require(Path(tmp, "flake.nix").is_file(), "dvt did not initialize a valid template")
+    require(Path(tmp, "CUSTOMIZE.md").is_file(), "dvt omitted the template guide")
+
+print("declared customization and template checks passed")

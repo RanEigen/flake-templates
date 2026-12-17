@@ -33,6 +33,7 @@
       overlays.default =
         final: prev:
         let
+          # Boot, Clojure, and Leiningen are overridden to use this JDK.
           jdk = prev."jdk${toString javaVersion}";
         in
         {

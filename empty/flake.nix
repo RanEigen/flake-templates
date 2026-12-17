@@ -33,14 +33,19 @@
         { pkgs, system }:
         {
           default = pkgs.mkShellNoCC {
-            # The Nix packages provided in the environment
-            # Add any you need here
+            # Development packages: add language tools such as CMake, Python, or GHC.
             packages = with pkgs; [ inputs.self.formatter.${system} ];
 
-            # Set any environment variables for your dev shell
+            # Language-specific packages can be composed here without a generator.
+            # For example, use haskellPackages.ghcWithPackages for Shake.
+
+            # Native dependencies: add libraries linked by C, C++, or Fortran projects.
+            # Put build-only programs in nativeBuildInputs when needed.
+
+            # Environment variables used by compilers or project tools.
             env = { };
 
-            # Add any shell logic you want executed any time the environment is activated
+            # Shell hooks run when entering the environment. Keep them project-specific.
             shellHook = "";
           };
         }

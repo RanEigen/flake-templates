@@ -1,8 +1,5 @@
 # Customize Typst
 
-The template follows the Typst packages from its selected Nixpkgs input.
+The shell retains Typst, Tinymist, and Typstyle. Add command-line tools to `packages` and Nix-managed Typst libraries to the existing `typstPackages` list when Nixpkgs provides the package.
 
-- Change the compiler by selecting another Nixpkgs revision or an available versioned package where provided.
-- Add command-line utilities to `packages`. The current upstream shell includes Typst, Typstyle, and Tinymist.
-- Typst document packages are managed by Typst's package system. Keep them separate from Nixpkgs packages unless the project specifically vendors them.
-- Check compiler compatibility when a document depends on newer language features or packages.
+Packages from Typst Universe are resolved by Typst's package system and usually belong to the document's `#import` statements or package cache. They are distinct from Nixpkgs packages. Pin or vendor Universe packages according to the project's reproducibility needs.

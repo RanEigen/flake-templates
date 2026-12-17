@@ -31,6 +31,7 @@
           default = pkgs.mkShellNoCC {
             packages = with pkgs; [
               gleam
+              # Gleam programs targeting BEAM also need an Erlang runtime.
               beamPackages.erlang
               inputs.self.formatter.${system}
             ];

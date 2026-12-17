@@ -57,6 +57,7 @@
         {
           default = pkgs.mkShell {
             # Cargo crates stay in Cargo.toml; native dependencies belong in Nix inputs.
+            # Add optional Cargo tools here; crates remain in Cargo manifests.
             packages = with pkgs; [
               rustToolchain
               openssl

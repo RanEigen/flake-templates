@@ -20,7 +20,9 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@v32.1.1
       - run: bash scripts/test-sync.sh
+      - run: nix fmt -- --fail-on-change
       - run: python3 scripts/check.py
+      - run: bash scripts/test-compositions.sh
       - name: Report verification results
         if: always()
         run: |
