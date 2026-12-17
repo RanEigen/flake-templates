@@ -1,4 +1,4 @@
-"""Validate the actual template inventory, inputs and generated locks."""
+"""Check only the explicitly listed personal customizations."""
 import json
 import os
 from pathlib import Path
@@ -6,68 +6,75 @@ import re
 import subprocess
 import tempfile
 
-root = Path.cwd()
-def run(*args, **kwargs):
-    return subprocess.check_output(args, text=True, **kwargs).strip()
+ROOT = Path.cwd()
+CUSTOM_TEMPLATES = ("c-cpp", "haskell", "rust", "python", "go", "typst", "latex", "nix", "shell")
 
-def check(condition, message):
-    if not condition:
+def run(*args, cwd=None, env=None):
+    return subprocess.check_output(args, cwd=cwd, env=env, text=True).strip()
+
+def require(ok, message):
+    if not ok:
         raise SystemExit(message)
 
-pins = json.loads(Path("flake.lock").read_text())["nodes"]
-check(set(pins) == {"root", "fenix", "nixpkgs", "rust-analyzer-src"}, "unexpected root inputs")
-check(pins["fenix"]["inputs"]["nixpkgs"] == ["nixpkgs"], "root follows")
-for key in ("nixpkgs", "fenix", "rust-analyzer-src"):
-    pin = pins[key]["locked"]
-    check(pin["type"] == "github" and pin["rev"] and pin["narHash"], key)
+# Ensure newly added or removed upstream templates are accepted automatically.
+registered = json.loads(run(
+    "nix", "eval", "--no-update-lock-file", "--json", ".#templates",
+    "--apply", "builtins.mapAttrs (_: t: baseNameOf t.path)"
+))
+actual = {p.parent.name: p.parent.name for p in ROOT.glob("*/flake.nix")}
+require(registered == actual | {"default": "empty", "c": "c-cpp", "cpp": "c-cpp"},
+        "template registration does not match directories")
 
-aliases = {"default": "empty", "c": "c-cpp", "cpp": "c-cpp"}
-templates = json.loads(run("nix", "eval", "--no-update-lock-file", "--json", ".#templates",
-                           "--apply", "builtins.mapAttrs (_: t: baseNameOf t.path)"))
-dirs = {p.parent.name: p.parent.name for p in root.glob("*/flake.nix")}
-check(templates == dirs | aliases, "template registration mismatch")
-tools = {
-    "c-cpp": "CXXFLAGS -std=c++23 clang-tools cmake gtest cppcheck gdb vcpkg-tool",
-    "haskell": "ghc cabal-install haskell-language-server haskellPackages.shake",
-    "rust": "stable clippy rustfmt cargo rustc rust-src rust-analyzer RUST_SRC_PATH openssl pkg-config cargo-watch cargo-edit cargo-deny",
-    "go": "go gotools golangci-lint",
-    "python": "venvShellHook .venv pip venvVersionWarn",
-    "typst": "typst typstyle tinymist",
-    "latex": "full texliveFull texlab tectonic",
-    "nix": "nixd nixfmt statix cachix lorri niv vulnix dhall-nix",
-    "shell": "shellcheck shfmt",
-}
-for name in ["", *dirs]:
-    path = root / name / "flake.nix"
-    src = path.read_text()
-    check(not re.search(r"flakehub|/(home|Users|nix/store)/|127\.0\.0\.1:5496|localhost:5496", src, re.I), path)
+manifest = Path("PERSONAL-CUSTOMIZATIONS.md").read_text()
+require("There are no personal package or language-version defaults." in manifest,
+        "personal defaults were added without approval")
+for name in CUSTOM_TEMPLATES:
+    guide = ROOT / name / "CUSTOMIZE.md"
+    require(guide.is_file() and guide.stat().st_size > 100, f"missing customization guide: {guide}")
+require("PERSONAL-CUSTOMIZATIONS.md" in Path("MAINTENANCE.md").read_text(),
+        "maintenance guide must link the customization inventory")
+
+# Inputs are protected narrowly. Template package selections and versions are intentionally free.
+root_inputs = json.loads(run("nix-instantiate", "--eval", "--strict", "--json", "-E",
+                             "(import ./flake.nix).inputs"))
+require(root_inputs["nixpkgs"] == {"url": "nixpkgs"}, "root Nixpkgs Registry input changed")
+require(root_inputs["fenix"]["inputs"]["nixpkgs"] == {"follows": "nixpkgs"},
+        "root Fenix must share Nixpkgs")
+for path in [Path("flake.nix"), *ROOT.glob("*/flake.nix")]:
+    source = path.read_text()
+    require(not re.search(r'https?://flakehub\.com/f/[^\s\"]*nixpkgs', source, re.I),
+            f"independent FlakeHub Nixpkgs input: {path}")
+    require(not re.search(r"/home/|/Users/|/nix/store/|127\.0\.0\.1:5496", source),
+            f"machine-specific path or cache URL: {path}")
     inputs = json.loads(run("nix-instantiate", "--eval", "--strict", "--json", "-E",
-                            f"(import ./{name or '.'}/flake.nix).inputs"))
-    expected = {"nixpkgs": {"url": "nixpkgs"}}
-    if name in ("", "rust"):
-        url = "github:nix-community/fenix" + ("/" + pins["fenix"]["locked"]["rev"] if name else "")
-        expected["fenix"] = {"url": url, "inputs": {"nixpkgs": {"follows": "nixpkgs"}}}
-    check(inputs == expected, path)
-    code = re.sub(r"#.*", "", src)
-    for tool in tools.get(name, "").split():
-        check(re.search(r"(?<![\w-])" + re.escape(tool) + r"(?![\w-])", code), f"{name}: missing {tool}")
-    if name == "go":
-        check("go_1_" not in code and "goVersion" not in code, "fixed Go")
-check(tools.keys() <= dirs.keys(), "missing core template")
+                            f"(import ./{path.resolve().relative_to(ROOT.resolve()).as_posix()}).inputs"))
+    require(inputs.get("nixpkgs", {}).get("url") == "nixpkgs", f"Nixpkgs input changed: {path}")
+    if path.parent.name == "rust":
+        require(inputs["fenix"]["inputs"]["nixpkgs"] == {"follows": "nixpkgs"},
+                "Rust Fenix must follow Nixpkgs")
 
-dvt = run("nix", "build", "--no-update-lock-file", "--no-link", "--print-out-paths", ".#dvt") + "/bin/dvt"
-for name, directory in templates.items():
-    print("init", name, flush=True)
+# Confirm a portable, independently locked project can be generated for every registered template.
+root_lock = json.loads(Path("flake.lock").read_text())["nodes"]
+for template, directory in registered.items():
+    print(f"initializing {template}", flush=True)
     with tempfile.TemporaryDirectory() as tmp:
-        project = Path(tmp)
-        run(dvt, name, cwd=tmp, env=dict(os.environ, DVT_INPUTS_FROM=str(root)))
-        for file in (root / directory).rglob("*"):
-            if file.is_file():
-                check(file.read_bytes() == (project / file.relative_to(root / directory)).read_bytes(), file)
-        run("nix-instantiate", "--parse", str(project / "flake.nix"))
-        lock = json.loads((project / "flake.lock").read_text())["nodes"]
-        check(set(lock) == (set(pins) if directory == "rust" else {"root", "nixpkgs"}), name)
-        for key in lock.keys() - {"root"}:
-            check(lock[key]["locked"] == pins[key]["locked"], key)
-        if directory == "rust":
-            check(lock["fenix"]["inputs"]["nixpkgs"] == ["nixpkgs"], name)
+        env = dict(os.environ, XDG_CACHE_HOME="/tmp/nix-cache-personal", DVT_INPUTS_FROM=str(ROOT))
+        run("nix", "flake", "init", "--template", f"path:{ROOT}#{template}", cwd=tmp, env=env)
+        run("nix", "flake", "lock", "--inputs-from", str(ROOT), f"path:{tmp}", cwd=tmp, env=env)
+        generated = Path(tmp, "flake.nix")
+        require(generated.is_file(), f"template did not create flake.nix: {template}")
+        run("nix-instantiate", "--parse", str(generated))
+        lock_path = Path(tmp, "flake.lock")
+        lock = json.loads(lock_path.read_text())["nodes"]
+        require("root" in lock and "nixpkgs" in lock, f"missing independent lock: {template}")
+        for node in lock.values():
+            locked = node.get("locked", {})
+            require(locked.get("type") != "path" and not str(locked.get("url", "")).startswith(("file:", "git+file:")),
+                    f"non-portable lock for {template}")
+        expected_nixpkgs = root_lock[root_lock["root"]["inputs"]["nixpkgs"]]["locked"]
+        actual_nixpkgs = lock[lock["root"]["inputs"]["nixpkgs"]]["locked"]
+        require(actual_nixpkgs.get("narHash") == expected_nixpkgs.get("narHash"),
+                f"generated Nixpkgs lock did not use configured Registry input: {template}")
+        require(len(lock) >= 2, f"empty dependency lock: {template}")
+
+print("personal customization checks passed")

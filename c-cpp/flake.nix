@@ -1,6 +1,7 @@
 {
   description = "A Nix-flake-based C/C++ development environment";
 
+  # Resolve through the configured Flake Registry; the project lock pins the result.
   inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
@@ -28,14 +29,13 @@
         { pkgs, system }:
         {
           default =
+            # Replace the stdenv below to select GCC or Clang for this project.
             pkgs.mkShell.override
               {
                 # Override stdenv in order to change compiler:
                 # stdenv = pkgs.clangStdenv;
               }
               {
-                env.CXXFLAGS = "-std=c++23";
-                buildInputs = [ pkgs.gtest ];
                 packages =
                   with pkgs;
                   [
@@ -44,6 +44,7 @@
                     codespell
                     cppcheck
                     doxygen
+                    gtest
                     lcov
                     vcpkg
                     vcpkg-tool

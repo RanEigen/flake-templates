@@ -1,6 +1,7 @@
 {
   description = "A Nix-flake-based Typst development environment";
 
+  # Resolve through the configured Flake Registry; the project lock pins the result.
   inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
@@ -28,6 +29,7 @@
         { pkgs, system }:
         {
           default = pkgs.mkShellNoCC {
+            # Add compiler-side tools here; document packages use Typst's package system.
             packages =
               with pkgs;
               [

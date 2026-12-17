@@ -1,6 +1,7 @@
 {
   description = "A Nix-flake-based Python development environment";
 
+  # Resolve through the configured Flake Registry; the project lock pins the result.
   inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
@@ -39,6 +40,7 @@
         present. For safety, removal should
         be a manual step, even if trivial.
       */
+      # Change this for a project-specific interpreter, then recreate .venv.
       version = "3.13";
     in
     {
@@ -75,6 +77,7 @@
               venvVersionWarn
             '';
 
+            # Add libraries from this interpreter's matching Python package set.
             packages =
               (with python.pkgs; [
                 venvShellHook

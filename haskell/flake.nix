@@ -1,6 +1,7 @@
 {
   description = "A Nix-flake-based Haskell development environment";
 
+  # Resolve through the configured Flake Registry; the project lock pins the result.
   inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
@@ -27,11 +28,8 @@
       devShells = forEachSupportedSystem (
         { pkgs, system }:
         {
-          shake = pkgs.mkShell {
-            inputsFrom = [ inputs.self.devShells.${system}.default ];
-            packages = [ pkgs.haskellPackages.shake ];
-          };
           default = pkgs.mkShellNoCC {
+            # Select a matching GHC package set before adding compiler-specific libraries.
             packages = with pkgs; [
               cabal-install
               ghc

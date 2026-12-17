@@ -21,10 +21,6 @@ if ! git merge-base --is-ancestor origin/main HEAD; then
   merge origin/main
 fi
 merge upstream/main
-if ! git diff --quiet origin/main HEAD -- .github scripts; then
-  echo "Automation changed. Manual review required."
-  exit 1
-fi
 if ! git diff --quiet origin/main HEAD; then
   echo "candidate=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 fi

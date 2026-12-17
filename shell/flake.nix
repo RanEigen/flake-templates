@@ -1,6 +1,7 @@
 {
   description = "A Nix-flake-based Shell development environment";
 
+  # Resolve through the configured Flake Registry; the project lock pins the result.
   inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
@@ -28,9 +29,9 @@
         { pkgs, system }:
         {
           default = pkgs.mkShellNoCC {
+            # Add only the checks and shell tools used by this project.
             packages = with pkgs; [
               shellcheck
-              shfmt
               inputs.self.formatter.${system}
             ];
           };

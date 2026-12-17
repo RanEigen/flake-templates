@@ -1,6 +1,7 @@
 {
   description = "A Nix-flake-based Lean 4 development environment";
 
+  # Resolve through the configured Flake Registry; the project lock pins the result.
   inputs.nixpkgs.url = "nixpkgs";
 
   outputs =

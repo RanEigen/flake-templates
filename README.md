@@ -2,9 +2,7 @@
 
 [![built with nix](https://builtwithnix.org/badge.svg)](https://builtwithnix.org)
 
-## Personal fork
-
-See [维护与验收](MAINTENANCE.md) for input selection, CI and conflict recovery.
+## Using this fork
 
 Use the native Nix template interface in an empty project directory. Replace
 `rust` with any template name from the table below.
@@ -17,8 +15,7 @@ git add flake.nix flake.lock
 
 The first command copies the template. The second creates this project's own
 lock file using the Nixpkgs locked by your local NixOS flake. Run both before
-`nix develop`. Without a local NixOS flake, omit `--inputs-from` and Nix will
-use your configured `nixpkgs` registry entry.
+`nix develop`.
 
 ```shell
 # Or create and populate a new directory in one command
@@ -26,6 +23,8 @@ nix flake new --template github:RanEigen/flake-templates#rust my-project
 cd my-project
 nix flake lock --inputs-from "$HOME/nixos-config"
 ```
+
+Personal differences are intentionally narrow. See [PERSONAL-CUSTOMIZATIONS.md](PERSONAL-CUSTOMIZATIONS.md), the per-language `CUSTOMIZE.md` guides, and [maintainer notes](MAINTENANCE.md).
 
 ## How to use the templates
 

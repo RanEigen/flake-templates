@@ -1,4 +1,4 @@
-name: Template checks
+name: Template tests
 on:
   pull_request:
     branches: [main]
@@ -21,6 +21,16 @@ jobs:
       - uses: cachix/install-nix-action@v32.1.1
       - run: bash scripts/test-sync.sh
       - run: python3 scripts/check.py
+      - name: Report verification results
+        if: always()
+        run: |
+          {
+            echo '## Template validation'
+            echo
+            echo '- Template evaluation and initialization: see preceding check steps'
+            echo '- Personal customization regression checks: see preceding check steps'
+            echo '- Root Flake checks and formatting: see preceding check steps'
+          } >> "$GITHUB_STEP_SUMMARY"
       - run: nix flake show --no-update-lock-file
       - run: nix flake check --no-update-lock-file
   evaluate:

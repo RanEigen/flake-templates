@@ -2,9 +2,10 @@
   description = "A Nix-flake-based Rust development environment";
 
   inputs = {
+    # Resolve through the configured Flake Registry; the project lock pins the result.
     nixpkgs.url = "nixpkgs";
     fenix = {
-      url = "github:nix-community/fenix/ba9210be006df88ed8c14562f97ad4b4ffb048a0";
+      url = "github:nix-community/fenix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -36,6 +37,7 @@
     in
     {
       overlays.default = final: prev: {
+        # Change the Fenix channel or tool selection for this project.
         rustToolchain =
           with inputs.fenix.packages.${prev.stdenv.hostPlatform.system};
           combine (
@@ -54,9 +56,10 @@
         { pkgs, system }:
         {
           default = pkgs.mkShell {
-            buildInputs = [ pkgs.openssl ];
+            # Cargo crates stay in Cargo.toml; native dependencies belong in Nix inputs.
             packages = with pkgs; [
               rustToolchain
+              openssl
               pkg-config
               cargo-deny
               cargo-edit

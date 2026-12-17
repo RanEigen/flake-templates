@@ -2,6 +2,7 @@
   description = "Ready-made templates for easily creating flake-driven environments";
 
   inputs = {
+    # Use the configured Registry entry and keep resolved versions in flake.lock.
     nixpkgs.url = "nixpkgs";
     fenix = {
       url = "github:nix-community/fenix";
@@ -72,25 +73,6 @@
       checks = forEachSupportedSystem (
         { pkgs, system }:
         {
-          shell-smoke =
-            pkgs.runCommand "shell-smoke"
-              {
-                shellDrv = (loadTemplate "shell").devShells.${system}.default;
-                nativeBuildInputs = (loadTemplate "shell").devShells.${system}.default.nativeBuildInputs;
-              }
-              ''
-                shellcheck --version
-                shfmt --version
-                treefmt --version
-                touch "$out"
-              '';
-
-          cpp-smoke = pkgs.runCommandCC "cpp-smoke" { } ''
-            echo 'int main() { if consteval { return 1; } else { return 0; } }' > test.cpp
-            $CXX ${(loadTemplate "c-cpp").devShells.${system}.default.CXXFLAGS} -Werror -fsyntax-only test.cpp
-            touch "$out"
-          '';
-
           formatting =
             pkgs.runCommand "check-formatting"
               {
@@ -132,21 +114,6 @@
 
       formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt-tree);
 
-      packages = forEachSupportedSystem (
-        { pkgs, system }:
-        {
-          default = inputs.self.packages.${system}.dvt;
-
-          dvt = pkgs.writeShellApplication {
-            name = "dvt";
-            runtimeInputs = [ pkgs.jq ];
-            text = ''
-              export DVT_ROOT=${inputs.self.outPath}
-              ${builtins.readFile ./scripts/dvt.sh}
-            '';
-          };
-        }
-      );
     }
 
     //

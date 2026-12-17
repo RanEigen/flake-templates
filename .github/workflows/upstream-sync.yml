@@ -1,7 +1,7 @@
-name: Sync upstream
+name: Upstream sync
 on:
   schedule:
-    - cron: '17 3 * * 1'
+    - cron: '17 3 * * *'
   workflow_dispatch:
 env:
   GH_REPO: RanEigen/flake-templates
@@ -56,9 +56,12 @@ jobs:
           set -euo pipefail
           : "${GH_TOKEN:?Configure the upstream-sync environment}"
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "$HEAD_SHA:refs/heads/bot/sync-upstream"
+          bash scripts/upstream-report.sh origin/main HEAD > "$RUNNER_TEMP/upstream-report.md"
+          cat "$RUNNER_TEMP/upstream-report.md" >> "$GITHUB_STEP_SUMMARY"
           pr=$(gh pr list --base main --head bot/sync-upstream --json number,isCrossRepository --jq '[.[]|select(.isCrossRepository == false)][0].number // empty')
           if [[ -z "$pr" ]]; then
-            url=$(gh pr create --base main --head bot/sync-upstream --title 'Sync upstream templates' --body "Candidate $HEAD_SHA")
+            url=$(gh pr create --base main --head bot/sync-upstream --title 'Sync upstream templates' --body-file "$RUNNER_TEMP/upstream-report.md")
             pr=${url##*/}
           fi
+          gh pr edit "$pr" --body-file "$RUNNER_TEMP/upstream-report.md"
           PR="$pr" bash "$RUNNER_TEMP/gate.sh"

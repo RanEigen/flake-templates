@@ -2,6 +2,7 @@
   description = "An empty flake template that you can adapt to your own environment";
 
   # Flake inputs
+  # Resolve through the configured Flake Registry; the project lock pins the result.
   inputs.nixpkgs.url = "nixpkgs";
 
   # Flake outputs

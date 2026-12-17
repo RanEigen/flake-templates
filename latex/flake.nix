@@ -1,6 +1,7 @@
 {
   description = "A Nix-flake-based LaTeX development environment";
 
+  # Resolve through the configured Flake Registry; the project lock pins the result.
   inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
@@ -27,12 +28,10 @@
       devShells = forEachSupportedSystem (
         { pkgs, system }:
         {
-          full = pkgs.mkShellNoCC {
-            inputsFrom = [ inputs.self.devShells.${system}.default ];
-            packages = [ pkgs.texliveFull ];
-          };
           default = pkgs.mkShellNoCC {
+            # Select the TeX engine and tools required by this document.
             packages = with pkgs; [
+              texliveFull
               texlab
               tectonic
               inputs.self.formatter.${system}

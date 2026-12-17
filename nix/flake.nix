@@ -1,6 +1,7 @@
 {
   description = "A Nix-flake-based Nix development environment";
 
+  # Resolve through the configured Flake Registry; the project lock pins the result.
   inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
@@ -28,6 +29,7 @@
         { pkgs, system }:
         {
           default = pkgs.mkShellNoCC {
+            # Add Nix language tooling used by this repository.
             packages = with pkgs; [
               nixd
               cachix
