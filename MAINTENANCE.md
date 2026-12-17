@@ -10,17 +10,18 @@
 
 Nix 2.36.1 实测系统 Registry 指向 store 路径，系统 flake.lock 的根输入指向 nixpkgs_3，实际来源为南大 nixpkgs-unstable 通道 tarball。没有发现 Git URL 重写。二进制缓存独立于源码。不要直接复制整个系统锁。
 
-在空目录执行下列命令。首次部署前可将 GitHub 引用换成本地克隆的绝对路径加 #dvt。
+推荐直接使用原生模板接口。在空目录执行下列命令。模板复制和锁定是两个显式步骤，锁定成功后再运行 `nix develop`。
 
 ```bash
-nix run github:RanEigen/flake-templates#dvt -- go
+nix flake init --template github:RanEigen/flake-templates#go
+nix flake lock --inputs-from "$HOME/nixos-config"
 jq '.nodes[.nodes[.root].inputs.nixpkgs].locked' flake.lock
 git init
 git add flake.nix flake.lock
 nix develop --no-update-lock-file
 ```
 
-scripts/dvt.sh 默认从 $HOME/nixos-config 读取锁，可通过 DVT_INPUTS_FROM 指定其他已锁定的本地 flake 目录。找不到默认系统锁时使用仓库根锁。脚本先初始化，再用 --inputs-from 将结果写到临时文件，核对包集并拒绝本地路径，最后以禁止覆盖模式写出独立锁。已有 flake.nix 或 flake.lock 时退出。锁定失败时已初始化的文件仍在，修复来源后在新目录重试。已有项目不随系统或模板更新。
+需要一步完成时，可在空目录执行 `nix run github:RanEigen/flake-templates#dvt -- go`。该辅助命令会初始化模板并生成独立锁。已有项目不随系统或模板更新。
 
 南大通道 URL 会滚动，哈希保证内容一致，无法保证旧归档一直可下载。需要长期在干净机器上复现时，可将 DVT_INPUTS_FROM 设为此仓库的本地克隆目录，使用固定 GitHub 提交。不要为了解决哈希错误直接删除旧项目的锁。
 

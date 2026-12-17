@@ -6,21 +6,24 @@
 
 See [维护与验收](MAINTENANCE.md) for input selection, CI and conflict recovery.
 
-In a new directory, initialize and lock a project with the local NixOS inputs
-(or the repository lock when no local configuration exists).
+Use the native Nix template interface in an empty project directory. Replace
+`rust` with any template name from the table below.
 
 ```shell
-nix run github:RanEigen/flake-templates#dvt -- rust
+nix flake init --template github:RanEigen/flake-templates#rust
+nix flake lock --inputs-from "$HOME/nixos-config"
 git add flake.nix flake.lock
 ```
 
-Standard template commands remain available. Run the lock command in the
-generated project before the first development shell when using local inputs.
+The first command copies the template. The second creates this project's own
+lock file using the Nixpkgs locked by your local NixOS flake. Run both before
+`nix develop`. Without a local NixOS flake, omit `--inputs-from` and Nix will
+use your configured `nixpkgs` registry entry.
 
 ```shell
-nix flake init -t "github:RanEigen/flake-templates#${ENV}"
-# Alternatively create a new directory
-# nix flake new -t github:RanEigen/flake-templates#rust my-project
+# Or create and populate a new directory in one command
+nix flake new --template github:RanEigen/flake-templates#rust my-project
+cd my-project
 nix flake lock --inputs-from "$HOME/nixos-config"
 ```
 
