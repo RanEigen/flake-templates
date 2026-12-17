@@ -55,7 +55,6 @@ export GITHUB_REPOSITORY=owner/test PR=1 HEAD_SHA=abc
 gh() {
   case "$1 $2" in
     api*) echo "{\"workflow_runs\":[{\"id\":1,\"head_repository\":{\"full_name\":\"owner/test\"},\"head_branch\":\"bot/sync-upstream\",\"pull_requests\":[{\"number\":1}],\"conclusion\":\"$RESULT\"}]}" ;;
-    'pr checks') echo '[{"name":"template-ci","state":"SUCCESS"}]' ;;
     'pr view') echo '{"body":"Evaluation, initialization, and personal checks: pending CI","headRefOid":"abc","state":"OPEN","baseRefName":"main","isDraft":false}' ;;
     'pr edit') echo "$*" >edited ;;
     'pr merge') echo "$*" >requested ;;

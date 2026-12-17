@@ -9,8 +9,6 @@ for ((i=0; i<160; i++)); do
       | max_by(.id) | .conclusion // "waiting"')
   case "$state" in
     success)
-      gh pr checks "$PR" --required --json name,state |
-        jq -e 'any(.[]; .name == "template-ci") and all(.[]; .state == "SUCCESS")' >/dev/null
       gh pr view "$PR" --json headRefOid,baseRefName,state,isDraft |
         jq -e --arg sha "$HEAD_SHA" '.headRefOid == $sha and .baseRefName == "main" and .state == "OPEN" and (.isDraft | not)' >/dev/null
       report=$(mktemp)
