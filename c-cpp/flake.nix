@@ -1,7 +1,8 @@
 {
   description = "A Nix-flake-based C/C++ development environment";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0"; # stable Nixpkgs
+  # Resolve through the configured Flake Registry; the project lock pins the result.
+  inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
     inputs:
@@ -28,6 +29,7 @@
         { pkgs, system }:
         {
           default =
+            # Replace the stdenv below to select GCC or Clang for this project.
             pkgs.mkShell.override
               {
                 # Override stdenv in order to change compiler:

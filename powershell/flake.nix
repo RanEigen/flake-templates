@@ -1,7 +1,8 @@
 {
   description = "A Nix-flake-based PowerShell development environment";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
+  # Resolve through the configured Flake Registry; the project lock pins the result.
+  inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
     inputs:

@@ -1,7 +1,8 @@
 {
   description = "A Nix-flake-based Go development environment";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
+  # Resolve through the configured Flake Registry; the project lock pins the result.
+  inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
     inputs:
@@ -37,6 +38,7 @@
         { pkgs, system }:
         {
           default = pkgs.mkShellNoCC {
+            # Select a versioned Go package here only when this project requires one.
             packages = with pkgs; [
               # go (version is specified by overlay)
               go

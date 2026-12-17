@@ -2,7 +2,8 @@
   description = "An empty flake template that you can adapt to your own environment";
 
   # Flake inputs
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
+  # Resolve through the configured Flake Registry; the project lock pins the result.
+  inputs.nixpkgs.url = "nixpkgs";
 
   # Flake outputs
   outputs =

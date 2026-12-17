@@ -2,30 +2,29 @@
 
 [![built with nix](https://builtwithnix.org/badge.svg)](https://builtwithnix.org)
 
-To initialize (where `${ENV}` is listed in the table below):
+## Using this fork
+
+Use the native Nix template interface in an empty project directory. Replace
+`rust` with any template name from the table below.
 
 ```shell
-nix flake init --template "https://flakehub.com/f/the-nix-way/dev-templates/*#${ENV}"
+nix flake init --template github:RanEigen/flake-templates#rust
+nix flake lock --inputs-from "$HOME/nixos-config"
+git add flake.nix flake.lock
 ```
 
-You can also use the shorter GitHub form:
+The first command copies the template. The second creates this project's own
+lock file using the Nixpkgs locked by your local NixOS flake. Run both before
+`nix develop`.
 
 ```shell
-nix flake init -t github:the-nix-way/dev-templates#${ENV}
+# Or create and populate a new directory in one command
+nix flake new --template github:RanEigen/flake-templates#rust my-project
+cd my-project
+nix flake lock --inputs-from "$HOME/nixos-config"
 ```
 
-Here's an example (for the [`rust`](./rust) template):
-
-```shell
-# Initialize in the current project
-nix flake init --template "https://flakehub.com/f/the-nix-way/dev-templates/*#rust"
-
-# or with the short GitHub form
-nix flake init -t github:the-nix-way/dev-templates#rust
-
-# Create a new project
-nix flake new --template "https://flakehub.com/f/the-nix-way/dev-templates/*#rust" ${NEW_PROJECT_DIRECTORY}
-```
+Personal differences are intentionally narrow. See [PERSONAL-CUSTOMIZATIONS.md](PERSONAL-CUSTOMIZATIONS.md), the per-language `CUSTOMIZE.md` guides, and [maintainer notes](MAINTENANCE.md).
 
 ## How to use the templates
 

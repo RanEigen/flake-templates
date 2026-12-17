@@ -1,7 +1,8 @@
 {
   description = "A Nix-flake-based Haskell development environment";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
+  # Resolve through the configured Flake Registry; the project lock pins the result.
+  inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
     inputs:
@@ -28,6 +29,7 @@
         { pkgs, system }:
         {
           default = pkgs.mkShellNoCC {
+            # Select a matching GHC package set before adding compiler-specific libraries.
             packages = with pkgs; [
               cabal-install
               ghc

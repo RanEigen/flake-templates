@@ -1,7 +1,8 @@
 {
   description = "A Nix-flake-based Nix development environment";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
+  # Resolve through the configured Flake Registry; the project lock pins the result.
+  inputs.nixpkgs.url = "nixpkgs";
 
   outputs =
     inputs:
@@ -28,6 +29,7 @@
         { pkgs, system }:
         {
           default = pkgs.mkShellNoCC {
+            # Add Nix language tooling used by this repository.
             packages = with pkgs; [
               nixd
               cachix

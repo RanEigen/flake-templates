@@ -1,0 +1,67 @@
+name: Upstream sync
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+env:
+  GH_REPO: RanEigen/flake-templates
+permissions:
+  contents: read
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.repository == 'RanEigen/flake-templates' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment: upstream-sync
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Merge in disposable checkout
+        id: merge
+        run: |
+          set -euo pipefail
+          git config user.name 'upstream-sync[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream https://github.com/the-nix-way/dev-templates.git
+          git remote set-url --push upstream DISABLED
+          git fetch --no-tags upstream main
+          git fetch --no-tags origin
+          cp scripts/gate.sh "$RUNNER_TEMP/gate.sh"
+          bash scripts/merge.sh
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        if: always() && vars.SYNC_CLIENT_ID != ''
+        with:
+          client-id: ${{ vars.SYNC_CLIENT_ID }}
+          private-key: ${{ secrets.SYNC_PRIVATE_KEY }}
+      - name: Report conflict
+        if: failure() && steps.merge.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.UPSTREAM_SYNC_TOKEN }}
+        run: |
+          msg="Manual resolution required. $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh pr comment bot/sync-upstream --body "$msg" || gh issue create --title 'Upstream sync stopped' --body "$msg"
+      - name: Publish candidate and check CI
+        if: success() && steps.merge.outputs.candidate != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || secrets.UPSTREAM_SYNC_TOKEN }}
+          HEAD_SHA: ${{ steps.merge.outputs.candidate }}
+        run: |
+          set -euo pipefail
+          : "${GH_TOKEN:?Configure the upstream-sync environment}"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "$HEAD_SHA:refs/heads/bot/sync-upstream"
+          bash scripts/upstream-report.sh origin/main HEAD > "$RUNNER_TEMP/upstream-report.md"
+          cat "$RUNNER_TEMP/upstream-report.md" >> "$GITHUB_STEP_SUMMARY"
+          pr=$(gh pr list --base main --head bot/sync-upstream --json number,isCrossRepository --jq '[.[]|select(.isCrossRepository == false)][0].number // empty')
+          if [[ -z "$pr" ]]; then
+            url=$(gh pr create --base main --head bot/sync-upstream --title 'Sync upstream templates' --body-file "$RUNNER_TEMP/upstream-report.md")
+            pr=${url##*/}
+          fi
+          gh pr edit "$pr" --body-file "$RUNNER_TEMP/upstream-report.md"
+          PR="$pr" bash "$RUNNER_TEMP/gate.sh"

@@ -2,13 +2,11 @@
   description = "Ready-made templates for easily creating flake-driven environments";
 
   inputs = {
-    nixpkgs.url = "https://flakehub.com/f/DeterminateSystems/nixpkgs-weekly/0.1";
-
-    # Inputs supplied to the templates when running checks
-    templates-nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
-    templates-fenix = {
-      url = "https://flakehub.com/f/nix-community/fenix/0.1";
-      inputs.nixpkgs.follows = "templates-nixpkgs";
+    # Use the configured Registry entry and keep resolved versions in flake.lock.
+    nixpkgs.url = "nixpkgs";
+    fenix = {
+      url = "github:nix-community/fenix";
+      inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
@@ -47,7 +45,7 @@
         dir:
         let
           flake = import (./. + "/${dir}/flake.nix");
-          templateInputs = builtins.mapAttrs (name: _: inputs."templates-${name}") (flake.inputs or { });
+          templateInputs = builtins.mapAttrs (name: _: inputs.${name}) (flake.inputs or { });
           self = flake.outputs (templateInputs // { inherit self; }) // {
             outPath = ./. + "/${dir}";
           };
@@ -104,15 +102,10 @@
                 ++ lib.optional (template ? formatter) template.formatter.${system};
             in
             lib.nameValuePair "template-${dir}" (
+              # Force evaluation without pulling every shell into the build closure.
+              assert builtins.elem template.formatter.${system} shell.nativeBuildInputs;
               builtins.deepSeq (map (drv: drv.drvPath) outputs) (
-                pkgs.runCommand "check-template-${dir}" { } ''
-                  export PATH="${lib.makeBinPath (shell.nativeBuildInputs ++ shell.buildInputs)}:$PATH"
-                  if ! command -v treefmt > /dev/null; then
-                    echo "the ${dir} dev shell doesn't provide treefmt"
-                    exit 1
-                  fi
-                  echo ${shell} > "$out"
-                ''
+                pkgs.writeText "check-template-${dir}" (builtins.unsafeDiscardStringContext shell.drvPath)
               )
             )
           ) templateDirs
@@ -121,34 +114,6 @@
 
       formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt-tree);
 
-      packages = forEachSupportedSystem (
-        { pkgs, system }:
-        {
-          default = inputs.self.packages.${system}.dvt;
-
-          dvt = pkgs.writeShellApplication {
-            name = "dvt";
-            bashOptions = [
-              "errexit"
-              "pipefail"
-            ];
-            text = ''
-              if [ -z "''${1}" ]; then
-                echo "no template specified"
-                exit 1
-              fi
-
-              TEMPLATE=$1
-
-              nix \
-                --experimental-features 'nix-command flakes' \
-                flake init \
-                --template \
-                "https://flakehub.com/f/the-nix-way/dev-templates/0.1#''${TEMPLATE}"
-            '';
-          };
-        }
-      );
     }
 
     //
