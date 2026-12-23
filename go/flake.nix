@@ -42,6 +42,8 @@
             packages = with pkgs; [
               # go (version is specified by overlay)
               go
+              gopls
+              delve
 
               # goimports, godoc, etc.
               gotools

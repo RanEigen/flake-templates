@@ -29,6 +29,8 @@
           default = pkgs.mkShell {
             packages = with pkgs; [
               gfortran
+              fortls
+              fprettify
               cmake
               ninja
               pkg-config

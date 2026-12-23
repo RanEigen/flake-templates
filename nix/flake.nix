@@ -37,6 +37,7 @@
               niv
               nixfmt
               statix
+              deadnix
               vulnix
               haskellPackages.dhall-nix
               inputs.self.formatter.${system}

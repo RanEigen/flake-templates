@@ -4,13 +4,18 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path.cwd()
 
 def run(*args, cwd=None, env=None, check=True):
-    return subprocess.run(args, cwd=cwd, env=env, text=True, check=check,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT).stdout.strip()
+    result = subprocess.run(args, cwd=cwd, env=env, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if check and result.returncode:
+        print(result.stdout, file=sys.stderr, end="")
+        result.check_returncode()
+    return result.stdout.strip()
 
 def require(ok, message):
     if not ok:
@@ -26,13 +31,18 @@ require(registered == directories | {"default": "empty", "c": "c-cpp", "cpp": "c
         "registered templates differ from template directories")
 
 manifest = Path("PERSONAL-CUSTOMIZATIONS.md").read_text()
-require("Upstream templates have no personal package or language-version defaults." in manifest,
-        "customization policy must leave upstream package and version choices unprotected")
+require("Upstream language versions are not frozen." in manifest,
+         "customization policy must leave upstream language versions unprotected")
 require("Fortran is a separate personal extension" in manifest,
         "personal Fortran extension must be declared")
+guide_text = (ROOT / "CUSTOMIZE.md").read_text()
+parts = re.split(r"^## ([a-z0-9-]+)\s*$", guide_text, flags=re.M)
+guides = dict(zip(parts[1::2], parts[2::2]))
+require(set(guides) == set(directories), "root guide must cover exactly the registered template directories")
 for name in directories:
-    guide = ROOT / name / "CUSTOMIZE.md"
-    require(guide.is_file() and guide.stat().st_size > 80, f"missing template guide: {name}/CUSTOMIZE.md")
+    require({p.name for p in (ROOT / name).iterdir()} == {"flake.nix"},
+            f"{name} must contain only flake.nix")
+    require(len(guides[name].strip()) > 80, f"missing centralized guidance: {name}")
 required_guidance = {
     "c-cpp": ["Clang", "CMAKE_CXX_STANDARD 23", "nativeBuildInputs", "OpenMPI", "Shake", "Python"],
     "haskell": ["ghcWithPackages", "haskell.shake", "haskell.aeson", "HLS", "runghc Shakefile.hs"],
@@ -52,9 +62,9 @@ required_guidance = {
     "empty": ["Flake inputs", "Toolchain", "Native dependencies", "Shell hooks", "C++", "Shake", "Python"],
 }
 for name, terms in required_guidance.items():
-    guide = (ROOT / name / "CUSTOMIZE.md").read_text()
+    guide = guides[name]
     for term in terms:
-        require(term.lower() in guide.lower(), f"{name}/CUSTOMIZE.md lost declared guidance: {term}")
+        require(term.lower() in guide.lower(), f"CUSTOMIZE.md#{name} lost declared guidance: {term}")
 readme = Path("README.md").read_text()
 for name in directories:
     require(re.search(rf"\[`{re.escape(name)}`\]\(\./{re.escape(name)}/?\)", readme),
@@ -107,6 +117,8 @@ for template, directory in registered.items():
         run("nix", "flake", "init", "--template", f"path:{ROOT}#{template}", cwd=tmp, env=env)
         generated = Path(tmp, "flake.nix")
         require(generated.is_file(), f"{template} did not create flake.nix")
+        require({p.name for p in Path(tmp).iterdir()} == {"flake.nix"},
+                f"{template} copied files other than flake.nix")
         run("nix-instantiate", "--parse", str(generated))
         for source in (ROOT / directory).rglob("*"):
             if source.is_file():
@@ -114,6 +126,8 @@ for template, directory in registered.items():
                 require(target.is_file() and target.read_bytes() == source.read_bytes(),
                         f"template initialization omitted or changed {source.relative_to(ROOT / directory)}")
         run("nix", "flake", "lock", "--inputs-from", str(ROOT), f"path:{tmp}", cwd=tmp, env=env)
+        require({p.name for p in Path(tmp).iterdir()} == {"flake.nix", "flake.lock"},
+                f"{template} locking created unexpected project files")
         nodes = json.loads(Path(tmp, "flake.lock").read_text())["nodes"]
         require("root" in nodes and "nixpkgs" in nodes, f"{template} has no independent Nixpkgs lock")
         for node in nodes.values():
@@ -135,6 +149,11 @@ with tempfile.TemporaryDirectory() as tmp:
 with tempfile.TemporaryDirectory() as tmp:
     run(dvt, "fortran", cwd=tmp)
     require(Path(tmp, "flake.nix").is_file(), "dvt did not initialize a valid template")
-    require(Path(tmp, "CUSTOMIZE.md").is_file(), "dvt omitted the template guide")
+    require({p.name for p in Path(tmp).iterdir()} == {"flake.nix"},
+            "dvt copied files other than flake.nix")
+    original = Path(tmp, "flake.nix").read_bytes()
+    refusal = run(dvt, "fortran", cwd=tmp, check=False)
+    require("Refusing to overwrite" in refusal, "dvt should refuse an existing project")
+    require(Path(tmp, "flake.nix").read_bytes() == original, "dvt changed an existing project")
 
 print("declared customization and template checks passed")

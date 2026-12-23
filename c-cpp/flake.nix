@@ -41,6 +41,8 @@
                   [
                     clang-tools
                     cmake
+                    ninja
+                    pkg-config
                     # Keep CMake, test tools, and compiler diagnostics in this project shell.
                     codespell
                     cppcheck

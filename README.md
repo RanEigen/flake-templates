@@ -24,16 +24,32 @@ cd my-project
 nix flake lock --inputs-from "$HOME/nixos-config"
 ```
 
-Personal differences are intentionally narrow. See [PERSONAL-CUSTOMIZATIONS.md](PERSONAL-CUSTOMIZATIONS.md), the per-language `CUSTOMIZE.md` guides, and [maintainer notes](MAINTENANCE.md).
+Each template directory contains only `flake.nix`. Customization guidance is
+centralized in [CUSTOMIZE.md](CUSTOMIZE.md), outside the copied templates. See
+[PERSONAL-CUSTOMIZATIONS.md](PERSONAL-CUSTOMIZATIONS.md) and
+[maintainer notes](MAINTENANCE.md) for maintenance boundaries.
 
 For local development of this fork, `nix run .#dvt -- rust` initializes a template from the current checkout. The `dvt` command validates the name and refuses to overwrite an existing flake. The generated project gets its own `flake.lock`; use `nix flake lock --inputs-from /path/to/your/nixos-config` to seed it from the locked Nixpkgs input of your system flake.
 
 ## How to use the templates
 
-Once your preferred template has been initialized, you can use the provided shell in two ways:
+After initialization and locking, run `nix develop` for the project environment.
+To open Zed with that environment, use:
 
-1. If you have [`nix-direnv`][nix-direnv] installed, you can initialize the environment by running `direnv allow`.
-2. If you don't have `nix-direnv` installed, you can run `nix develop` to open up the Nix-defined shell.
+```shell
+nix develop --command zeditor .
+```
+
+The templates do not copy or generate `.envrc`, editor settings, ignore files,
+sample manifests, or source files. Opening a project directly from the desktop
+does not automatically load its Flake environment without a separately configured
+environment integration. Projects may opt into [`nix-direnv`][nix-direnv], but
+`direnv allow` alone does nothing without a project `.envrc`.
+
+The project still owns its generated `flake.lock` and any language-native files
+needed by its build. Runtime directories such as `.venv`, `target`, and `build`
+are not eliminated by a single-file template; manage their ignore rules in your
+existing project or global Git configuration.
 
 ## Available templates
 
