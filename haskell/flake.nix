@@ -35,6 +35,8 @@
               cabal-install
               ghc
               haskell-language-server
+              fourmolu
+              hlint
               inputs.self.formatter.${system}
             ];
           };

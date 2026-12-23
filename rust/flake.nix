@@ -58,16 +58,19 @@
           default = pkgs.mkShell {
             # Cargo crates stay in Cargo.toml; native dependencies belong in Nix inputs.
             # Add optional Cargo tools here; crates remain in Cargo manifests.
-            packages = with pkgs; [
-              rustToolchain
-              openssl
-              pkg-config
-              cargo-deny
-              cargo-edit
-              cargo-watch
-              rust-analyzer
-              inputs.self.formatter.${system}
-            ];
+            packages =
+              with pkgs;
+              [
+                rustToolchain
+                openssl
+                pkg-config
+                cargo-deny
+                cargo-edit
+                cargo-watch
+                rust-analyzer
+                inputs.self.formatter.${system}
+              ]
+              ++ lib.optionals stdenv.hostPlatform.isLinux [ gdb ];
 
             env = {
               # Required by rust-analyzer

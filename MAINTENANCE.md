@@ -2,7 +2,12 @@
 
 ## Personal customization boundary
 
-The repository follows upstream changes to templates, package choices, language versions, supported systems, Flake structure, and CI. The only protected choices are listed in [PERSONAL-CUSTOMIZATIONS.md](PERSONAL-CUSTOMIZATIONS.md): Registry-based Nixpkgs inputs, shared Fenix Nixpkgs, and concise guides for the main templates. There are no personal language or package defaults.
+The repository follows upstream language versions, supported systems, Flake APIs,
+and CI. Protected choices are listed in
+[PERSONAL-CUSTOMIZATIONS.md](PERSONAL-CUSTOMIZATIONS.md): Registry inputs, shared
+Fenix Nixpkgs, single-file templates, centralized guidance, and selected editor
+tools. Each registered template directory must contain exactly `flake.nix`;
+documentation and repository maintenance files stay at the root.
 
 `nixpkgs.url = "nixpkgs"` is resolved through the local Flake Registry when a project is locked. Each generated project owns its `flake.lock`. For this machine, create a template and use the locked NixOS inputs before the first development shell:
 
@@ -12,17 +17,53 @@ nix flake lock --inputs-from "$HOME/nixos-config"
 nix develop
 ```
 
-Replace `rust` with the desired template. `nix flake init` copies files; it does not lock the new project's dependencies. Do not copy the system lock file into a project. The NixOS configuration currently uses a channel tarball, its Registry entry points at the local locked Nixpkgs, and selector4nix serves binary caches separately. No cache proxy address or machine path belongs in template flakes.
+Replace `rust` with the desired template. `nix flake init` copies only
+`flake.nix`; it does not lock dependencies. Do not copy the system lock file
+into a project. The NixOS Registry entry points at its locked Nixpkgs, and binary
+caches are configured separately. No cache proxy address or machine path
+belongs in template flakes.
+
+Generated projects have no `.envrc`. Launch Zed with
+`nix develop --command zeditor .` to inherit the project tools. Do not silently
+recreate deleted auxiliary files from a shell hook. Runtime directories created
+by language tools remain normal project outputs.
 
 ## Validation
 
-`.github/workflows/template-tests.yml` runs without write credentials. It checks Nix formatting, root flake checks, evaluates all template shells on Linux and additional supported systems, and runs `scripts/check.py`. That script initializes every registered template with the native `nix flake init` command in a temporary directory, creates a portable project lock using the repository's fixed test input, and checks only the declared customizations. It deliberately does not assert upstream package names or language versions.
+`.github/workflows/template-tests.yml` runs without write credentials. It checks
+Nix formatting, root flake checks, evaluates template shells on Linux and
+additional supported systems, and runs `scripts/check.py`. That script verifies
+the single-file source layout, initializes every template with native
+`nix flake init`, asserts that only `flake.nix` was copied, and creates a portable
+project lock using the repository's fixed test input. It also checks centralized
+guidance and declared input customizations without freezing language versions.
+
+For local validation, run these commands sequentially from this repository root:
+
+```bash
+python3 scripts/check.py
+nix fmt -- --fail-on-change --walk filesystem --tree-root .
+nix flake check --all-systems --no-build --no-write-lock-file --option abort-on-warn true --option eval-cache false
+```
+
+Filesystem traversal checks the current files, including an uncommitted cleanup,
+without Git-walker warnings about deleted index entries. The explicit tree root
+keeps traversal inside this checkout. Disabling only the evaluation cache avoids
+SQLite contention; it does not disable template checks. `--no-build` validates
+outputs without building every compiler or the full TeX environment. The native
+initializer tests also reject unexpected files after locking and verify that
+`dvt` refuses to overwrite an existing project. Failed subprocess diagnostics
+are printed before the checker exits.
 
 ## Daily upstream sync
 
 `.github/workflows/upstream-sync.yml` runs daily at 03:17 UTC and supports manual dispatch from `main`. `scripts/merge.sh` starts from the existing synchronization branch when present, includes current personal `main`, then performs a three-way `--no-ff` merge of upstream `main`. It does not reset or force push. Existing manual commits on the sync branch are retained. No changes means no PR update. A conflict stops the run and reports the unmerged paths.
 
 The sync job creates or updates the `bot/sync-upstream` PR. Template CI validates it. Only the successful required `template-ci` check allows the job to request GitHub Auto-merge with a merge commit. Reports include added, updated, and removed template directories plus changed Nix lines. Upstream changes to CI and scripts are allowed through the same PR tests.
+
+If upstream adds or restores auxiliary files inside templates, the layout check
+must fail rather than copying those files into new projects. Resolve such changes
+explicitly and move useful guidance to the root `CUSTOMIZE.md`.
 
 ## GitHub setup
 
