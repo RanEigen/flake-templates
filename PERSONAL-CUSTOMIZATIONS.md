@@ -18,7 +18,7 @@ Upstream language versions are not frozen. Selected development tools are added
 directly to template shells; no auxiliary project files are generated.
 Fortran is a separate personal extension with a small compiler and numerical
 library environment. Changes to upstream packages, compilers, interpreters,
-CI, Flake APIs, and template contents are accepted unless they break one of
+Flake APIs and template contents are accepted unless they break one of
 the checks above.
 
 Manual review is required when the root Flake changes its dynamic template input
