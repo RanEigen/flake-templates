@@ -24,4 +24,4 @@ else
 fi
 printf '\n## Nix changes\n\n'
 git diff --unified=0 "$base" "$head" -- '*/flake.nix' | sed -n -E '/^[+-][^+-]/p' | head -80 || true
-printf '\n## Personal customizations\n\n- Registry Nixpkgs input and Fenix follows: checked by template CI\n- Package and language versions: inherited from upstream\n\n## Checks\n\n- Evaluation, initialization, and personal checks: pending CI\n- Build checks: no blanket large-closure builds\n'
+printf '\n## Personal customizations\n\n- Registry Nixpkgs input, Fenix follows, and single-file layout: require local checks\n- Package and language versions: inherited from upstream\n\n## Required before manual merge\n\n- [ ] Formatting, initialization, independent locks, and local checks pass\n- [ ] Changed environments build and their run/test/editor entry points work\n- [ ] No unresolved errors or warnings; validation evidence is recorded\n- [ ] Maintainer explicitly approves merging this exact revision\n\nNot ready to merge until all items are completed. No automatic merge is requested.\n'

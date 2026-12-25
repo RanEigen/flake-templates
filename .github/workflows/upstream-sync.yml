@@ -32,7 +32,6 @@ jobs:
           git remote set-url --push upstream DISABLED
           git fetch --no-tags upstream main
           git fetch --no-tags origin
-          cp scripts/gate.sh "$RUNNER_TEMP/gate.sh"
           bash scripts/merge.sh
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app
@@ -47,7 +46,7 @@ jobs:
         run: |
           msg="Manual resolution required. $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh pr comment bot/sync-upstream --body "$msg" || gh issue create --title 'Upstream sync stopped' --body "$msg"
-      - name: Publish candidate and check CI
+      - name: Publish candidate for local validation
         if: success() && steps.merge.outputs.candidate != ''
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || secrets.UPSTREAM_SYNC_TOKEN }}
@@ -64,4 +63,3 @@ jobs:
             pr=${url##*/}
           fi
           gh pr edit "$pr" --body-file "$RUNNER_TEMP/upstream-report.md"
-          PR="$pr" bash "$RUNNER_TEMP/gate.sh"

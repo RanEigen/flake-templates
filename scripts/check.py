@@ -11,8 +11,12 @@ ROOT = Path.cwd()
 
 def run(*args, cwd=None, env=None, check=True):
     result = subprocess.run(args, cwd=cwd, env=env, text=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    if check and result.returncode:
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if not check:
+        return (result.stdout + result.stderr).strip()
+    if result.stderr:
+        print(result.stderr, file=sys.stderr, end="")
+    if result.returncode:
         print(result.stdout, file=sys.stderr, end="")
         result.check_returncode()
     return result.stdout.strip()

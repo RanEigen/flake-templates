@@ -51,18 +51,3 @@ if bash "$scripts/merge.sh"; then exit 1; fi
 test ! -s output
 test "$(git diff --name-only --diff-filter=U)" = file
 test "$(git rev-parse main)" = "$(git rev-parse origin/main)"
-export GITHUB_REPOSITORY=owner/test PR=1 HEAD_SHA=abc
-gh() {
-  case "$1 $2" in
-    api*) echo "{\"workflow_runs\":[{\"id\":1,\"head_repository\":{\"full_name\":\"owner/test\"},\"head_branch\":\"bot/sync-upstream\",\"pull_requests\":[{\"number\":1}],\"conclusion\":\"$RESULT\"}]}" ;;
-    'pr view') echo '{"body":"Evaluation, initialization, and personal checks: pending CI","headRefOid":"abc","state":"OPEN","baseRefName":"main","isDraft":false}' ;;
-    'pr edit') echo "$*" >edited ;;
-    'pr merge') echo "$*" >requested ;;
-    *) return 1 ;;
-  esac
-}
-export -f gh
-if RESULT=failure bash "$scripts/gate.sh"; then exit 1; fi
-test ! -e requested
-RESULT=success bash "$scripts/gate.sh"
-grep -qx 'pr merge 1 --auto --merge --match-head-commit abc' requested
